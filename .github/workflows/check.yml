@@ -1,0 +1,26 @@
+name: 번호 변경 확인
+on:
+  schedule:
+    - cron: "17 0 * * 1"   # 매주 월요일 09:17 (한국시간)
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - id: run
+        run: python3 scripts/check.py
+      - name: 바뀐 게 있으면 이슈로 알림
+        if: hashFiles('report.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --title "공단 번호 변경 확인 ($(TZ=Asia/Seoul date +%F))" --body-file report.md --assignee "${{ github.repository_owner }}"
+      - name: 확인 자체가 실패하면 알림
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --title "번호 확인 스크립트 오류 ($(TZ=Asia/Seoul date +%F))" --body "Actions 기록을 확인하세요." --assignee "${{ github.repository_owner }}"
