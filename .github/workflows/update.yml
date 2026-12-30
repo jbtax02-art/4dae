@@ -1,0 +1,37 @@
+name: 번호 자동 반영
+on:
+  schedule:
+    - cron: "47 1 * * 1"   # 매주 월요일 10:47 (한국시간)
+  workflow_dispatch:
+  push:
+    paths: ['data/comwel.json', 'scripts/update.py']
+permissions:
+  contents: write
+  issues: write
+  pages: write
+concurrency: update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 scripts/update.py
+      - name: 바뀐 페이지 반영
+        run: |
+          git diff --quiet index.html && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "공단 번호 자동 반영 ($(TZ=Asia/Seoul date +%F))" index.html
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: 바뀐 게 있으면 이슈로 알림
+        if: hashFiles('report.md') != ''
+        run: gh issue create --title "공단 번호 확인 결과 ($(TZ=Asia/Seoul date +%F))" --body-file report.md --assignee "${{ github.repository_owner }}"
+      - name: 확인 자체가 실패하면 알림
+        if: failure()
+        run: gh issue create --title "번호 확인 스크립트 오류 ($(TZ=Asia/Seoul date +%F))" --body "Actions 기록을 확인하세요." --assignee "${{ github.repository_owner }}"
