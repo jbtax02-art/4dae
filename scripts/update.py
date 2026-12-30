@@ -116,7 +116,7 @@ def nhis_rows(path):
         return []
     rows, total, n = [], 1, 1
     while n <= min(total, 30):
-        body = urllib.parse.urlencode([(k, str(n) if k == "pageIndex" else (v or "")) for k, v in form]).encode()
+        body = urllib.parse.urlencode([(k, str(n) if k == "pageIndex" else "100" if k == "recordCountPerPage" else (v or "")) for k, v in form]).encode()
         page = parse(fetch(NHIS + "/nhis/about/retrieveBranchDeptInfoAjax.do", op, body, {
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
             "X-Requested-With": "XMLHttpRequest", "Referer": NHIS + path}))
@@ -291,10 +291,11 @@ def main():
     text = re.sub(r"^const Z=.*?\];(?=\nconst \$=)", lambda _: z_src, text, flags=re.M | re.S)
     line = "const G=" + json.dumps(G, ensure_ascii=False, separators=(",", ":")) + ";"
     text = re.sub(r"^const G=.*;$", lambda _: line, text, flags=re.M)
+    names = (("nps", "국민연금"), ("nhis", "건강보험"), ("comwel", "근로복지공단"))
+    last = (korean(today) if len(set(state.values())) == 1 and state["nps"] == today
+            else ", ".join(f"{t} {korean(state[k])}" for k, t in names))
     note = (f'<p id="chk" data-nps="{state["nps"]}" data-nhis="{state["nhis"]}" data-comwel="{state["comwel"]}">'
-            f'국민연금 번호는 {korean(state["nps"])}, 건강보험은 {korean(state["nhis"])}, '
-            f'근로복지공단은 {korean(state["comwel"])}에 공단 홈페이지와 대조했습니다. <br>'
-            f'매주 자동으로 확인해 바뀐 번호를 반영합니다.</p>')
+            f'매주 공단 홈페이지와 자동으로 대조해 바뀐 번호를 반영합니다. <br>마지막 확인: {last}</p>')
     text, n = re.subn(r'<p id="chk".*?</p>', lambda _: note, text, flags=re.S)
     if n != 1:
         sys.exit("index.html에서 확인일 문단을 찾지 못함")
