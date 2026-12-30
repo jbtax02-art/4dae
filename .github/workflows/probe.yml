@@ -9,27 +9,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - run: |
-          curl -s https://ipinfo.io/country || true
-          cat > p.py <<'EOF'
-          import re, ssl, urllib.request
-          UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36", "Accept-Language": "ko-KR,ko;q=0.9", "Accept": "text/html,*/*"}
-          URLS = ["https://www.nhis.or.kr/nhis/about/wbhaff73300m01.do", "https://www.comwel.or.kr/comwel/intr/srch/srch.jsp?mode=view&article_no=5565&board_no=107"]
-          def ctx(mode):
-              c = ssl.create_default_context()
-              if mode:
-                  c.options |= 0x4
-                  c.set_ciphers("DEFAULT:@SECLEVEL=1")
-              return c
-          for u in URLS:
-              for mode in (0, 1):
-                  try:
-                      r = urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=40, context=ctx(mode))
-                      t = r.read().decode("utf-8", "ignore")
-                      print("OK", mode, r.status, len(t), len(re.findall(r"0\d{1,3}-\d{3,4}-\d{4}", t)), u)
-                  except Exception as e:
-                      print("ERR", mode, repr(e)[:200], u)
-          EOF
-          python3 p.py
-          for u in "https://www.nhis.or.kr/nhis/about/wbhaff73300m01.do" "https://www.comwel.or.kr/comwel/intr/srch/srch.jsp?mode=view&article_no=5565&board_no=107"; do
-            curl -sS -m 40 -o /dev/null -w "curl %{http_code} %{size_download}\n" -A "Mozilla/5.0" "$u" || true
-          done
+          U="https://www.comwel.or.kr/comwel/intr/srch/srch.jsp?mode=view&article_no=5565&board_no=107"
+          B="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          curl -sS -m 40 "$U" -A "$B" -o e.html -w "A %{http_code} %{size_download}\n" || true
+          sed 's/<[^>]*>/ /g' e.html | tr -s ' \n\t' ' ' | head -c 600; echo
+          curl -sS -m 40 "$U" -A "$B" -H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" -H "Accept-Language: ko-KR,ko;q=0.9" -H "Referer: https://www.comwel.or.kr/comwel/intr/srch/srch.jsp" -H "Sec-Fetch-Mode: navigate" -H "Sec-Fetch-Dest: document" -H "Upgrade-Insecure-Requests: 1" --compressed -o /dev/null -w "B %{http_code} %{size_download}\n" || true
+          curl -sS -m 40 --http1.1 "$U" -A "$B" -o /dev/null -w "C %{http_code} %{size_download}\n" || true
+          curl -sS -m 40 -c j -b j "https://www.comwel.or.kr/comwel/main.jsp" -A "$B" -L -o /dev/null -w "D main %{http_code} %{size_download}\n" || true
+          curl -sS -m 40 -c j -b j "$U" -A "$B" -o /dev/null -w "D %{http_code} %{size_download}\n" || true
+          curl -sS -m 40 "https://www.comwel.or.kr/" -A "$B" -L -o /dev/null -w "E root %{http_code} %{size_download} %{url_effective}\n" || true
+          curl -sS -m 40 "https://www.comwel.or.kr/comwel/intr/srch/srch.jsp?mode=view&board_no=107&article_no=5565" -A "$B" -o /dev/null -w "F %{http_code} %{size_download}\n" || true
+          curl -sS -m 40 "https://www.comwel.or.kr/comwel/intr/srch/srch.jsp?mode=view&article_no=5565&amp;board_no=107" -A "$B" -o /dev/null -w "G %{http_code} %{size_download}\n" || true
+          curl -sS -m 40 "https://www.comwel.or.kr/comwel/intr/srch/srch.jsp" -A "$B" -o /dev/null -w "H list %{http_code} %{size_download}\n" || true
